@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExperimentOps Support Copilot — Mission Control</title>
+<style>
+  :root {
+    --bg: #0a0e1a;
+    --panel: #111827;
+    --panel-2: #1a2236;
+    --line: #232d47;
+    --text: #e8ecf6;
+    --dim: #8b96b3;
+    --green: #34d399;
+    --red: #f87171;
+    --gold: #fbbf24;
+    --blue: #60a5fa;
+    --purple: #a78bfa;
+    font-size: 16px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", "PingFang TC", sans-serif;
+    min-height: 100vh;
+    padding: 20px 24px;
+  }
+  .topbar { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 8px; }
+  .topbar h1 { font-size: 18px; font-weight: 600; letter-spacing: 0.02em; }
+  .topbar h1 span { color: var(--dim); font-weight: 400; }
+  .clocks { display: flex; gap: 24px; align-items: baseline; font-variant-numeric: tabular-nums; }
+  .clock .tz { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.1em; }
+  .clock .time { font-size: 22px; font-weight: 600; }
+  .clock.asleep .time { color: var(--purple); }
+  .sleep-note { font-size: 12px; color: var(--purple); border: 1px solid var(--purple); border-radius: 20px; padding: 3px 12px; align-self: center; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .metric { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .metric .label { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 8px; }
+  .metric .value { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .metric .sub { font-size: 12px; color: var(--dim); margin-top: 6px; }
+  .metric.deflect .value { color: var(--green); }
+  .metric.speed .value { color: var(--blue); }
+  .metric.arr .value { color: var(--gold); }
+  .grid { display: grid; grid-template-columns: 1.5fr 1fr; gap: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .panel h2 { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 12px; }
+  .feed { display: flex; flex-direction: column; gap: 8px; max-height: 520px; overflow-y: auto; }
+  .ticket { background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; align-items: center; }
+  .ticket.flash { animation: flash 1.6s ease-out; }
+  @keyframes flash { 0% { border-color: var(--blue); background: #16233f; } 100% { border-color: var(--line); background: var(--panel-2); } }
+  .ticket .store { font-weight: 600; font-size: 14px; }
+  .ticket .tier { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; margin-left: 6px; }
+  .ticket .tier.pro { color: var(--purple); border-color: var(--purple); }
+  .ticket .text { grid-column: 1 / 3; font-size: 13px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ticket .meta { grid-column: 1 / 3; font-size: 12px; color: var(--dim); }
+  .ticket .meta b { color: var(--text); font-weight: 500; }
+  .badge { grid-row: 1 / 4; align-self: start; justify-self: end; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; border-radius: 6px; padding: 4px 10px; }
+  .badge.auto { color: var(--green); background: rgba(52,211,153,0.12); }
+  .badge.esc { color: var(--red); background: rgba(248,113,113,0.12); }
+  .badge.upsell { color: var(--gold); background: rgba(251,191,36,0.12); }
+  .ms { font-variant-numeric: tabular-nums; }
+  .bars { display: flex; flex-direction: column; gap: 10px; }
+  .bar-row .bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--dim); margin-bottom: 4px; }
+  .bar-row .bar-label b { color: var(--text); font-weight: 500; }
+  .bar-track { background: var(--panel-2); border-radius: 4px; height: 10px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; background: var(--blue); transition: width 0.6s ease; }
+  .bar-fill.esc { background: var(--red); }
+  .split { display: flex; gap: 10px; margin-top: 16px; }
+  .split .chip { flex: 1; text-align: center; background: var(--panel-2); border-radius: 10px; padding: 10px; }
+  .split .chip .n { font-size: 22px; font-weight: 700; }
+  .split .chip .t { font-size: 11px; color: var(--dim); text-transform: uppercase; letter-spacing: 0.06em; }
+  .split .chip.g .n { color: var(--green); }
+  .split .chip.r .n { color: var(--red); }
+  .split .chip.u .n { color: var(--gold); }
+  .conn { font-size: 11px; color: var(--dim); }
+  .conn .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--red); margin-right: 5px; }
+  .conn.live .dot { background: var(--green); }
+  @media (max-width: 900px) { .metrics { grid-template-columns: repeat(2, 1fr); } .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>ExperimentOps Support Copilot <span>· mission control</span></h1>
+    <div class="clocks">
+      <div class="clock" id="clock-taipei"><div class="tz">Taipei</div><div class="time">--:--</div></div>
+      <div class="clock" id="clock-us"><div class="tz">US West (customer)</div><div class="time">--:--</div></div>
+      <div class="sleep-note" id="sleep-note" style="display:none">Taipei is asleep — copilot is on duty</div>
+      <div class="conn" id="conn"><span class="dot"></span>connecting…</div>
+    </div>
+  </div>
+
+  <div class="metrics">
+    <div class="metric deflect">
+      <div class="label">AI deflection rate</div>
+      <div class="value" id="m-deflect">–</div>
+      <div class="sub" id="m-deflect-sub">resolved without a human · 30d</div>
+    </div>
+    <div class="metric speed">
+      <div class="label">Avg response time</div>
+      <div class="value" id="m-speed">–</div>
+      <div class="sub">vs 16 h timezone gap = <span id="m-speedx">–</span> faster</div>
+    </div>
+    <div class="metric arr">
+      <div class="label">Expansion ARR detected</div>
+      <div class="value" id="m-arr">–</div>
+      <div class="sub"><span id="m-arr-n">0</span> upsell signals from tickets</div>
+    </div>
+    <div class="metric">
+      <div class="label">Tickets handled</div>
+      <div class="value" id="m-total">–</div>
+      <div class="sub">last 30 days</div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Live ticket feed</h2>
+      <div class="feed" id="feed"></div>
+    </div>
+    <div class="panel">
+      <h2>Root cause frequency · 30d</h2>
+      <div class="bars" id="bars"></div>
+      <div class="split">
+        <div class="chip g"><div class="n" id="s-auto">–</div><div class="t">auto-resolved</div></div>
+        <div class="chip r"><div class="n" id="s-esc">–</div><div class="t">escalated</div></div>
+        <div class="chip u"><div class="n" id="s-upsell">–</div><div class="t">upsell signals</div></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const TIMEZONE_GAP_MS = 16 * 3600 * 1000;
+
+function fmtClock(tz) {
+  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, timeZone: tz }).format(new Date());
+}
+function tickClocks() {
+  $('clock-taipei').querySelector('.time').textContent = fmtClock('Asia/Taipei');
+  $('clock-us').querySelector('.time').textContent = fmtClock('America/Los_Angeles');
+  const taipeiHour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Taipei' }).format(new Date()));
+  const asleep = taipeiHour >= 23 || taipeiHour < 7;
+  $('clock-taipei').classList.toggle('asleep', asleep);
+  $('sleep-note').style.display = asleep ? '' : 'none';
+}
+setInterval(tickClocks, 1000); tickClocks();
+
+function fmtMs(ms) {
+  if (ms == null) return '–';
+  if (ms < 1000) return ms + ' ms';
+  return (ms / 1000).toFixed(1) + ' s';
+}
+
+async function refreshSummary() {
+  const s = await (await fetch('/stats/summary')).json();
+  $('m-deflect').textContent = s.deflectionRate == null ? '–' : Math.round(s.deflectionRate * 100) + '%';
+  $('m-deflect-sub').textContent = s.auto_resolved + ' of ' + s.total + ' resolved without a human · 30d';
+  $('m-speed').textContent = fmtMs(s.avg_response_ms);
+  $('m-speedx').textContent = s.avg_response_ms ? Math.round(TIMEZONE_GAP_MS / s.avg_response_ms).toLocaleString() + '×' : '–';
+  $('m-arr').textContent = '$' + Number(s.upsell_arr).toLocaleString();
+  $('m-arr-n').textContent = s.upsell_signals;
+  $('m-total').textContent = s.total;
+  $('s-auto').textContent = s.auto_resolved;
+  $('s-esc').textContent = s.escalated;
+  $('s-upsell').textContent = s.upsell_signals;
+}
+
+const ESCALATED_CAUSES = new Set(['unexplained_srm', 'confounded_conversion_lift', 'unclassified']);
+async function refreshBars() {
+  const rows = await (await fetch('/stats/root-causes')).json();
+  const max = Math.max(1, ...rows.map((r) => r.occurrences));
+  $('bars').innerHTML = rows.map((r) => `
+    <div class="bar-row">
+      <div class="bar-label"><b>${r.root_cause.replace(/_/g, ' ')}</b><span>${r.occurrences}</span></div>
+      <div class="bar-track"><div class="bar-fill ${ESCALATED_CAUSES.has(r.root_cause) ? 'esc' : ''}" style="width:${(r.occurrences / max) * 100}%"></div></div>
+    </div>`).join('');
+}
+
+function badge(t) {
+  if (t.upsell) return '<div class="badge upsell">UPSELL +$' + Number(t.upsell.arrDelta).toLocaleString() + '</div>';
+  if (t.escalated) return '<div class="badge esc">ESCALATED</div>';
+  return '<div class="badge auto">AUTO</div>';
+}
+function ticketRow(t, flash) {
+  const el = document.createElement('div');
+  el.className = 'ticket' + (flash ? ' flash' : '');
+  const tier = t.planTier || t.plan_tier || '';
+  const text = t.ticketText || t.ticket_text || '';
+  const cause = (t.rootCause || t.root_cause || '').replace(/_/g, ' ');
+  const ms = t.responseMs ?? t.response_ms;
+  const when = new Date(t.createdAt || t.created_at).toLocaleTimeString('en-GB', { hour12: false });
+  el.innerHTML = `
+    <div><span class="store">${t.store || t.store_name || t.experimentId || ''}</span><span class="tier ${tier}">${tier}</span></div>
+    <div></div>
+    ${badge(t)}
+    <div class="text">“${text}”</div>
+    <div class="meta">${when} · <b>${cause}</b> · <span class="ms">${fmtMs(ms)}</span>${t.cacheHit ? ' · cache hit' : ''}</div>`;
+  return el;
+}
+
+async function loadFeed() {
+  const rows = await (await fetch('/tickets/recent?limit=25')).json();
+  const feed = $('feed');
+  feed.innerHTML = '';
+  rows.forEach((r) => feed.appendChild(ticketRow(r, false)));
+}
+
+function connectSSE() {
+  const es = new EventSource('/events');
+  es.onopen = () => { $('conn').classList.add('live'); $('conn').lastChild.textContent = 'live'; };
+  es.onerror = () => { $('conn').classList.remove('live'); $('conn').lastChild.textContent = 'reconnecting…'; };
+  es.onmessage = (e) => {
+    const event = JSON.parse(e.data);
+    if (event.type !== 'ticket') return;
+    $('feed').prepend(ticketRow(event, true));
+    refreshSummary();
+    refreshBars();
+  };
+}
+
+refreshSummary(); refreshBars(); loadFeed(); connectSSE();
+setInterval(() => { refreshSummary(); refreshBars(); }, 15000);
+</script>
+</body>
+</html>

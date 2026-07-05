@@ -1,0 +1,18 @@
+{
+  "name": "ai-support-ops-copilot-zh",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test": "node --test src/test/*.test.js",
+    "eval": "node src/eval/run.js",
+    "dev": "node src/server.js",
+    "listener": "node src/listener.js",
+    "send-ticket": "node src/send-ticket.js"
+  },
+  "dependencies": {
+    "@slack/bolt": "^4.7.3",
+    "express": "^4.19.2",
+    "pg": "^8.12.0",
+    "redis": "^4.7.0"
+  }
+}
